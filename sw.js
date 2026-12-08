@@ -1,5 +1,5 @@
 /* 업무 노트 · 인터넷 없이도 열리게 (앱 파일만 저장, 내용은 잠긴 상태 그대로) */
-var CACHE = "wnote-v1";
+var CACHE = "wnote-v20";
 var FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", function(e){ e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(FILES); }).then(function(){ return self.skipWaiting(); })); });
 self.addEventListener("activate", function(e){ e.waitUntil(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k !== CACHE; }).map(function(k){ return caches.delete(k); })); }).then(function(){ return self.clients.claim(); })); });
