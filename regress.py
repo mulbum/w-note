@@ -13,7 +13,7 @@ def opt(n):
 OLD, SHOT = opt("--old"), opt("--shot")
 SRC = args[0]
 BOOT = '/* ───────── boot ───────── */'
-HOOK = 'window.__d=function(){return data};window.__open=function(id){openItem(id)};window.__gh=ghBuild;window.__study=openStudy;\n'
+HOOK = 'window.__d=function(){return data};window.__open=function(id){openItem(id)};window.__gh=ghBuild;window.__study=openStudy;window.__tr=function(){return {T:TRAINS,TT:TT,S:STP,S2:STP2,P:PRE}};\n'
 TMP = tempfile.mkdtemp()
 def prep(path, name):
     s = open(path, encoding='utf8').read()
@@ -214,6 +214,25 @@ with sync_playwright() as p:
         a = g.evaluate("()=>JSON.stringify(__d().items)"); fresh(); return a == g.evaluate("()=>JSON.stringify(__d().items)") or '달라짐'
     @ck('비밀번호 화면이 열림')
     def _(): g.click('#vaultBtn'); W(700); return len(g.inner_text('#page')) > 20 or '빈 화면'
+
+    print('── 기차 시간표')
+    @ck('모든 열차에 시각·정차역 자료가 있음')
+    def _():
+        X = g.evaluate("__tr()"); return [n for n in X['T'] if n not in X['TT'] or not (n in X['S'] or n in X['S2']) or n not in X['P']] or [n for n in X['TT'] if n not in X['T']] or None
+    def full(at):
+        q = new(at=at); q.evaluate("i=>__open(i)", next(x['id'] for x in items if x.get('tool') == 'route')); q.clock.run_for(800)
+        q.click('#ttAll'); q.clock.run_for(500)
+        r = q.evaluate("()=>{const o={on:[],off:[]};let k='on';document.querySelectorAll('#rtRes .tth,#rtRes [data-ttn]').forEach(e=>{if(e.dataset.ttn)o[k].push(+e.dataset.ttn);else if(e.textContent.includes('안 다니는'))k='off'});return o}")
+        n = len(q.evaluate("__tr()")['TT']); q.context.close(); return set(r['on']), set(r['off']), n
+    for day, on, off in [('2026-12-23', {1172, 1173, 1221}, {1101, 1102, 1223, 2551, 2552, 2521, 2522}), ('2026-12-25', {1101, 1102, 1223, 2551, 2552}, {1172, 1173, 1221}),
+                         ('2026-12-26', {1101, 1102, 1223, 2551}, {1172, 1173, 1221}), ('2026-12-28', {1172, 1173, 1221, 2551}, {1101, 1102, 1223})]:
+        @ck(f'전체 시간표 {day}: 다니는 열차가 맞고 빠진 열차가 없음')
+        def _():
+            a, b, n = full(day + 'T09:00:00+09:00'); return (on <= a and b == off and not a & b and len(a | b) == n and 1181 in a) or (sorted(on - a), sorted(b ^ off), len(a | b), n)
+    @ck('공휴일에는 전철 시간표가 토·일·공휴일로 열림')
+    def _():
+        q = new(at='2026-12-25T09:00:00+09:00'); q.evaluate("__open('g-timetable')"); q.clock.run_for(600)
+        t = q.locator('[data-ttd].on').first.get_attribute('data-ttd'); q.context.close(); return t == 'we' or t
 
     print('── 시간별 홈 카드')
     for at, want in [('2026-12-23T04:10:00+09:00', 'r-0430'), ('2026-12-22T23:00:00+09:00', 'r-2345')]:
